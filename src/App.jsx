@@ -74,6 +74,17 @@ const SEED_QUIZZES = [
   },
 ];
 
+// ─── Mobile detection hook ────────────────────────────────────────────────────
+function useIsMobile() {
+  const [isMobile, setIsMobile] = React.useState(window.innerWidth < 768);
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+  return isMobile;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function Avatar({ initials, size = 36, color = colors.primary }) {
   const bg = color + "22";
@@ -267,18 +278,68 @@ function ChangePasswordScreen({ user, onDone }) {
 // SIDEBAR NAV
 // ═══════════════════════════════════════════════════════════════════════════════
 function Sidebar({ user, active, onNav, onLogout }) {
+  const isMobile = useIsMobile();
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const baseItems = [
     { id: "dashboard", icon: "🏠", label: "Dashboard" },
     { id: "chat", icon: "💬", label: "Chat" },
     { id: "notes", icon: "📚", label: "Notes & HW" },
     { id: "quiz", icon: "🧠", label: "Quizzes" },
     { id: "calendar", icon: "📅", label: "Calendar" },
-    { id: "ai", icon: "🤖", label: "AI Assistant" },
-    { id: "video", icon: "🎥", label: "Video Call" },
+    { id: "ai", icon: "🤖", label: "AI" },
+    { id: "video", icon: "🎥", label: "Video" },
   ];
-  const adminItems = [{ id: "admin", icon: "⚙️", label: "Admin Panel" }];
+  const adminItems = [{ id: "admin", icon: "⚙️", label: "Admin" }];
   const items = user.role === "admin" ? [...baseItems, ...adminItems] : baseItems;
+  const bottomItems = items.slice(0, 5);
 
+  // ── MOBILE: bottom tab bar + hamburger for extras ──
+  if (isMobile) {
+    return (
+      <>
+        {/* Top header bar */}
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 200, background: colors.surface, borderBottom: `1px solid ${colors.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 16px", height: 52 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ fontSize: 22 }}>🐝</span>
+            <span style={{ fontSize: 17, fontWeight: 800, color: colors.textPrimary }}>StudyHive</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Avatar initials={user.avatar} size={28} />
+            <button onClick={() => setMenuOpen(!menuOpen)} style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: colors.textSecondary }}>☰</button>
+          </div>
+        </div>
+
+        {/* Slide-down menu */}
+        {menuOpen && (
+          <div style={{ position: "fixed", top: 52, left: 0, right: 0, zIndex: 199, background: colors.surface, borderBottom: `1px solid ${colors.border}`, padding: "8px 12px 12px", boxShadow: "0 4px 20px #0002" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 8 }}>
+              {items.map(item => (
+                <button key={item.id} onClick={() => { onNav(item.id); setMenuOpen(false); }} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 10, border: "none", background: active === item.id ? colors.primaryLight : colors.bg, color: active === item.id ? colors.primary : colors.textSecondary, fontWeight: active === item.id ? 700 : 500, fontSize: 14, cursor: "pointer", textAlign: "left" }}>
+                  <span style={{ fontSize: 18 }}>{item.icon}</span> {item.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 13, color: colors.textMuted }}>{user.name} · {user.role}</span>
+              <Btn variant="ghost" size="sm" onClick={onLogout}>Sign out</Btn>
+            </div>
+          </div>
+        )}
+
+        {/* Bottom tab bar */}
+        <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 200, background: colors.surface, borderTop: `1px solid ${colors.border}`, display: "flex", alignItems: "center", justifyContent: "space-around", padding: "6px 0 8px", height: 58 }}>
+          {bottomItems.map(item => (
+            <button key={item.id} onClick={() => { onNav(item.id); setMenuOpen(false); }} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: "none", border: "none", cursor: "pointer", padding: "4px 8px", borderRadius: 8, minWidth: 48 }}>
+              <span style={{ fontSize: 20 }}>{item.icon}</span>
+              <span style={{ fontSize: 10, fontWeight: active === item.id ? 700 : 400, color: active === item.id ? colors.primary : colors.textMuted }}>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  // ── DESKTOP: original sidebar ──
   return (
     <div style={{ width: 220, background: colors.surface, borderRight: `1px solid ${colors.border}`, display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh", position: "sticky", top: 0 }}>
       <div style={{ padding: "20px 16px 12px", borderBottom: `1px solid ${colors.border}` }}>
@@ -327,7 +388,7 @@ function Dashboard({ user, users, notes, events, quizzes, messages, onNav }) {
         <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, color: colors.textPrimary }}>Good morning, {user.name.split(" ")[0]} 👋</h1>
         <p style={{ margin: "4px 0 0", color: colors.textSecondary }}>{user.batch || "Administrator"} · {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14, marginBottom: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 12, marginBottom: 24 }}>
         {statCards.map(s => (
           <Card key={s.label} style={{ textAlign: "center" }}>
             <div style={{ fontSize: 28, marginBottom: 4 }}>{s.icon}</div>
@@ -336,7 +397,7 @@ function Dashboard({ user, users, notes, events, quizzes, messages, onNav }) {
           </Card>
         ))}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: colors.textPrimary }}>📝 Recent notes</h3>
@@ -779,7 +840,7 @@ function Calendar({ user, events, setEvents }) {
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: colors.textPrimary }}>📅 Calendar</h2>
         {(user.role === "teacher" || user.role === "admin") && <Btn onClick={() => setShowAdd(true)}>+ Add event</Btn>}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 320px", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
             <button onClick={() => setCurrent(new Date(year, month - 1, 1))} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: colors.textSecondary }}>‹</button>
@@ -1174,10 +1235,11 @@ export default function App() {
 
   const pageProps = { user: currentUser, users, setUsers, batches, setBatches, messages, setMessages, notes, setNotes, events, setEvents, quizzes, setQuizzes, onNav: setPage };
 
+  const isMobile = useIsMobile();
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: colors.bg, fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif" }}>
       <Sidebar user={currentUser} active={page} onNav={setPage} onLogout={handleLogout} />
-      <main style={{ flex: 1, padding: "28px 32px", overflowY: "auto", maxHeight: "100vh" }}>
+      <main style={{ flex: 1, padding: isMobile ? "68px 14px 74px" : "28px 32px", overflowY: "auto", maxHeight: "100vh", width: "100%" }}>
         {page === "dashboard" && <Dashboard {...pageProps} />}
         {page === "chat" && <Chat {...pageProps} />}
         {page === "notes" && <Notes {...pageProps} />}
